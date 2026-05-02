@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="vi" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Đoán Từ - Cơ Thể Người</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&amp;display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Baloo 2', cursive; }
+    .letter-box { transition: all 0.3s; }
+    .letter-box.filled { animation: pop 0.3s ease; }
+    @keyframes pop { 0%{transform:scale(1)} 50%{transform:scale(1.2)} 100%{transform:scale(1)} }
+    @keyframes celebrate { 0%{transform:scale(1)} 50%{transform:scale(1.05)} 100%{transform:scale(1)} }
+    .celebrate { animation: celebrate 0.5s ease; }
+    .choice-btn { transition: all 0.15s; }
+    .choice-btn:active { transform: scale(0.9); }
+  </style>
+  <style>body { box-sizing: border-box; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full overflow-auto bg-gradient-to-br from-indigo-900 via-purple-900 to-indigo-800 text-white">
+  <div id="app" class="h-full w-full flex flex-col items-center justify-center p-4">
+   <header class="text-center mb-4">
+    <h1 id="title" class="text-2xl md:text-3xl font-extrabold text-yellow-300 drop-shadow-lg">🧬 ĐOÁN TỪ: CƠ THỂ NGƯỜI</h1>
+    <div class="mt-2 flex items-center justify-center gap-4 text-lg"><span id="score-display" class="bg-yellow-400 text-indigo-900 px-4 py-1 rounded-full font-bold">Điểm: 0</span> <span id="question-num" class="bg-white/20 px-4 py-1 rounded-full">Câu: 1/6</span>
+    </div>
+   </header>
+   <main class="w-full max-w-2xl flex flex-col items-center gap-5">
+    <div id="hint-box" class="bg-white/10 backdrop-blur rounded-xl p-4 text-center text-base md:text-lg leading-relaxed w-full border border-white/20">
+    </div>
+    <div id="word-boxes" class="flex flex-wrap justify-center gap-2">
+    </div>
+    <div id="choices-box" class="bg-teal-500/80 border-4 border-teal-300 rounded-2xl p-4 flex flex-wrap justify-center gap-2 w-full max-w-md">
+    </div>
+    <div id="message" class="text-xl font-bold text-yellow-300 h-8 text-center"></div>
+   </main>
+   <div id="end-screen" class="hidden flex-col items-center gap-4 text-center">
+    <h2 class="text-3xl font-extrabold text-yellow-300">🎉 Hoàn thành!</h2>
+    <p id="final-score" class="text-2xl"></p><button onclick="restartGame()" class="bg-yellow-400 text-indigo-900 font-bold px-6 py-3 rounded-full text-lg hover:bg-yellow-300">Chơi lại</button>
+   </div>
+  </div>
+  <script>
+    const questions = [
+      { word: "HUYETTUONG", display: "HUYẾT TƯƠNG", letters: ["H","U","Y","E","T","T","U","O","N","G"], hint: "Thành phần của máu có chức năng vận chuyển nước, các chất dinh dưỡng, chất thải,... và duy trì máu ở trạng thái lỏng, giúp máu dễ dàng lưu thông trong mạch." },
+      { word: "HONGCAU", display: "HỒNG CẦU", letters: ["H","O","N","G","C","A","U"], hint: "Thành phần của máu, tham gia quá trình vận chuyển O₂ và CO₂ trong máu." },
+      { word: "BACHCAU", display: "BẠCH CẦU", letters: ["B","A","C","H","C","A","U"], hint: "Thành phần của máu, tham gia vào các phản ứng của hệ miễn dịch, nhận biết và vô hiệu hoá những \"kẻ tấn công\" cơ thể như vi khuẩn, virus, …" },
+      { word: "KHANGTHE", display: "KHÁNG THỂ", letters: ["K","H","A","N","G","T","H","E"], hint: "Là những phân tử protein (do bạch cầu tạo ra), có khả năng liên kết đặc hiệu với kháng nguyên." },
+      { word: "MIENDICH", display: "MIỄN DỊCH", letters: ["M","I","E","N","D","I","C","H"], hint: "Là khả năng cơ thể nhận diện và ngăn cản sự xâm nhập của các mầm bệnh (virus, vi khuẩn, kí sinh trùng,...) bằng cách tạo ra kháng thể." },
+      { word: "VACCINE", display: "VACCINE", letters: ["V","A","C","C","I","N","E"], hint: "Là chế phẩm có chứa kháng nguyên, kích thích bạch cầu sản sinh kháng thể chống lại mầm bệnh và \"ghi nhớ\" kháng nguyên đó." }
+    ];
+
+    let currentQ = 0, score = 0, filledIndex = 0, currentLetters = [];
+
+    function shuffle(arr) {
+      for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; }
+      return arr;
+    }
+
+    function generateDistractors(letters) {
+      const all = "ABCDEGHIKLMNOPQRSTUVXY";
+      let extras = [];
+      const needed = Math.max(0, 10 - letters.length);
+      for (let i = 0; i < needed; i++) { extras.push(all[Math.floor(Math.random() * all.length)]); }
+      return shuffle([...letters, ...extras]);
+    }
+
+    function loadQuestion() {
+      if (currentQ >= questions.length) { showEnd(); return; }
+      const q = questions[currentQ];
+      filledIndex = 0;
+      currentLetters = q.letters;
+
+      document.getElementById('hint-box').innerHTML = `<span class="text-teal-300 font-bold">GỢI Ý:</span> ${q.hint}`;
+      document.getElementById('question-num').textContent = `Câu: ${currentQ + 1}/${questions.length}`;
+      document.getElementById('message').textContent = '';
+
+      // Word boxes
+      const wb = document.getElementById('word-boxes');
+      wb.innerHTML = '';
+      q.letters.forEach((_, i) => {
+        const div = document.createElement('div');
+        div.className = 'letter-box w-10 h-10 md:w-12 md:h-12 bg-yellow-400 border-2 border-yellow-600 rounded-lg flex items-center justify-center text-indigo-900 font-extrabold text-xl';
+        div.id = 'box-' + i;
+        wb.appendChild(div);
+      });
+
+      // Choices
+      const cb = document.getElementById('choices-box');
+      cb.innerHTML = '';
+      const choices = generateDistractors([...q.letters]);
+      choices.forEach((letter, i) => {
+        const btn = document.createElement('button');
+        btn.className = 'choice-btn w-10 h-10 md:w-12 md:h-12 bg-white text-indigo-900 font-bold text-lg rounded-lg hover:bg-yellow-200 shadow';
+        btn.textContent = letter;
+        btn.onclick = () => pickLetter(btn, letter);
+        cb.appendChild(btn);
+      });
+    }
+
+    function pickLetter(btn, letter) {
+      if (filledIndex >= currentLetters.length) return;
+      const expected = currentLetters[filledIndex];
+      if (letter === expected) {
+        const box = document.getElementById('box-' + filledIndex);
+        box.textContent = letter;
+        box.classList.add('filled');
+        btn.disabled = true;
+        btn.classList.add('opacity-30', 'pointer-events-none');
+        filledIndex++;
+        if (filledIndex >= currentLetters.length) {
+          score += 10;
+          document.getElementById('score-display').textContent = `Điểm: ${score}`;
+          document.getElementById('message').textContent = `✅ Đúng! Đáp án: ${questions[currentQ].display}`;
+          document.getElementById('word-boxes').classList.add('celebrate');
+          setTimeout(() => { currentQ++; loadQuestion(); }, 1500);
+        }
+      } else {
+        btn.classList.add('bg-red-300');
+        setTimeout(() => btn.classList.remove('bg-red-300'), 400);
+      }
+    }
+
+    function showEnd() {
+      document.querySelector('main').classList.add('hidden');
+      const end = document.getElementById('end-screen');
+      end.classList.remove('hidden');
+      end.classList.add('flex');
+      document.getElementById('final-score').textContent = `Tổng điểm: ${score}/${questions.length * 10}`;
+    }
+
+    function restartGame() {
+      currentQ = 0; score = 0;
+      document.getElementById('score-display').textContent = 'Điểm: 0';
+      document.querySelector('main').classList.remove('hidden');
+      document.getElementById('end-screen').classList.add('hidden');
+      document.getElementById('end-screen').classList.remove('flex');
+      loadQuestion();
+    }
+
+    // Element SDK
+    const defaultConfig = {
+      game_title: "🧬 ĐOÁN TỪ: CƠ THỂ NGƯỜI",
+      background_color: "#312e81",
+      surface_color: "#14b8a6",
+      text_color: "#ffffff",
+      primary_action: "#facc15",
+      font_family: "Baloo 2"
+    };
+
+    window.elementSdk.init({
+      defaultConfig,
+      onConfigChange: async (config) => {
+        document.getElementById('title').textContent = config.game_title || defaultConfig.game_title;
+        document.body.style.fontFamily = `${config.font_family || defaultConfig.font_family}, cursive`;
+      },
+      mapToCapabilities: (config) => ({
+        recolorables: [
+          { get: () => config.background_color || defaultConfig.background_color, set: (v) => { config.background_color = v; window.elementSdk.setConfig({ background_color: v }); } },
+          { get: () => config.surface_color || defaultConfig.surface_color, set: (v) => { config.surface_color = v; window.elementSdk.setConfig({ surface_color: v }); } },
+          { get: () => config.text_color || defaultConfig.text_color, set: (v) => { config.text_color = v; window.elementSdk.setConfig({ text_color: v }); } },
+          { get: () => config.primary_action || defaultConfig.primary_action, set: (v) => { config.primary_action = v; window.elementSdk.setConfig({ primary_action: v }); } }
+        ],
+        borderables: [],
+        fontEditable: { get: () => config.font_family || defaultConfig.font_family, set: (v) => { config.font_family = v; window.elementSdk.setConfig({ font_family: v }); } },
+        fontSizeable: undefined
+      }),
+      mapToEditPanelValues: (config) => new Map([["game_title", config.game_title || defaultConfig.game_title]])
+    });
+
+    loadQuestion();
+    lucide.createIcons();
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9f53e3728662fe0c',t:'MTc3NzY5MjAwOS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
